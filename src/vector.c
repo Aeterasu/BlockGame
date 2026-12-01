@@ -2,6 +2,75 @@
 
 #include "vector.h"
 
+Vec2f vec2f_add(Vec2f a, Vec2f b)
+{
+	return (Vec2f){a.x + b.x, a.y + b.y};
+}
+
+Vec2f vec2f_sub(Vec2f a, Vec2f b)
+{
+	return (Vec2f){a.x - b.x, a.y - b.y};
+}
+
+Vec2f vec2f_mul(Vec2f a, Vec2f b)
+{
+	return (Vec2f){a.x * b.x, a.y * b.y};
+}
+
+Vec2f vec2f_div(Vec2f a, Vec2f b)
+{
+	return (Vec2f){a.x / b.x, a.y / b.y};
+}
+
+float vec2f_length_squared(Vec2f v)
+{
+	return v.x * v.x + v.y * v.y;
+}
+
+float vec2f_length(Vec2f v)
+{
+	return sqrtf(vec2f_length_squared(v));
+}
+
+Vec2f vec2f_scale(Vec2f v, float s)
+{
+	return (Vec2f){v.x * s, v.y * s};
+}
+
+Vec2f vec2f_normalize(Vec2f v)
+{
+	float len = vec2f_length(v);
+
+	if (len == 0.0f)
+	{
+		return (Vec2f){0.0f, 0.0f};
+	}
+
+	return vec2f_scale(v, 1.0f / len);
+}
+
+Vec2f vec2f_lerp(Vec2f a, Vec2f b, float t)
+{
+	return (Vec2f){a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+}
+
+Vec2i vec2i_add(Vec2i a, Vec2i b)
+{
+	return (Vec2i){a.x + b.x, a.y + b.y};
+}
+Vec2i vec2i_sub(Vec2i a, Vec2i b)
+{
+	return (Vec2i){a.x - b.x, a.y - b.y};
+}
+Vec2i vec2i_mul(Vec2i a, Vec2i b)
+{
+	return (Vec2i){a.x * b.x, a.y * b.y};
+}
+Vec2i vec2i_div(Vec2i a, Vec2i b)
+{
+	return (Vec2i){a.x / b.x, a.y / b.y};
+}
+
 Mat3f mat3f_identity(void)
 {
 	// clang-format off
