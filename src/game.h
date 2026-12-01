@@ -32,11 +32,14 @@ typedef struct
 typedef struct
 {
 	DrawableItem2D tiles[BOARD_SIZE_X][BOARD_SIZE_Y];
+	DrawableItem2D currently_dropping_blob[4];
 } GameGraphics;
 
 typedef struct
 {
 	Tile board[BOARD_SIZE_X][BOARD_SIZE_Y];
+	Tile currently_dropping_blob[4];
+	Vec2i drop_pos;
 	Scoring scoring;
 
 	GameGraphics graphics;
@@ -45,5 +48,7 @@ typedef struct
 void game_init(GameState* game_state);
 void game_fixed_tick(GameState* game_state, double delta);
 void game_visual_tick(GameState* game_state, double delta);
+
+void game_execute_step(GameState* game_state);
 
 void game_fill_random_board(GameState* game_state);
