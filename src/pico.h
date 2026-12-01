@@ -60,7 +60,7 @@ static inline Color get_pico_light_grey(void)
 
 static inline Color get_pico_white(void)
 {
-	return color_linear(1.0f, 0.945098f, 0.909804f, 1.0f);
+	return color_linear(0.9333f, 0.8902f, 0.8392f, 1.0f);
 }
 
 static inline Color get_pico_red(void)

@@ -45,3 +45,5 @@ typedef struct
 void game_init(GameState* game_state);
 void game_fixed_tick(GameState* game_state, double delta);
 void game_visual_tick(GameState* game_state, double delta);
+
+void game_fill_random_board(GameState* game_state);
