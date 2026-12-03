@@ -8,6 +8,7 @@
 #include <SDL3/SDL_main.h>
 
 #include "log.h"
+#include "rng.h"
 #include "video.h"
 
 #ifndef GAME_NAME
@@ -45,7 +46,7 @@ double get_engine_time_seconds(void)
 
 static void teardown(void)
 {
-	log_info("ENGINE TEARDOWN...");
+	LOG_INFO("ENGINE TEARDOWN...");
 	video_deinit();
 }
 
@@ -111,10 +112,12 @@ static void main_iterate(void)
 
 int main(int argc, char* argv[])
 {
-	log_info("LAUNCHING %s...", GAME_NAME);
+	LOG_INFO("LAUNCHING %s...", GAME_NAME);
 
 	video_init();
 	video_upload_texture_atlas("asset/texture/texture_1.png");
+
+	rng_set_seed((uint8_t)SDL_GetTicks());
 
 	video_set_clear_color(get_pico_white());
 

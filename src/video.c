@@ -54,7 +54,7 @@ void video_init(void)
 {
 	if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
 	{
-		log_error("Failed to initialize SDL video: %s", SDL_GetError());
+		LOG_ERROR("Failed to initialize SDL video: %s", SDL_GetError());
 	}
 
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
@@ -78,14 +78,14 @@ void video_init(void)
 
 	if (!window)
 	{
-		log_error("Failed to create window: %s", SDL_GetError());
+		LOG_ERROR("Failed to create window: %s", SDL_GetError());
 	}
 
 	gl_context = SDL_GL_CreateContext(window);
 
 	if (!gl_context)
 	{
-		log_error("Failed to create GL context: %s", SDL_GetError());
+		LOG_ERROR("Failed to create GL context: %s", SDL_GetError());
 	}
 
 	SDL_GL_MakeCurrent(window, gl_context);
@@ -93,7 +93,7 @@ void video_init(void)
 
 	if (!gladLoadGLES2((GLADloadfunc)SDL_GL_GetProcAddress))
 	{
-		log_error("Failed to load GLES2 functions");
+		LOG_ERROR("Failed to load GLES2 functions");
 	}
 
 	video_resize_viewport();
@@ -138,7 +138,7 @@ void video_init(void)
 	const char* renderer = (const char*)glGetString(GL_RENDERER);
 	const char* version = (const char*)glGetString(GL_VERSION);
 
-	log_info("VIDEO INITIALIZED: vendor=%s renderer=%s version=%s", vendor ? vendor : "unknown",
+	LOG_INFO("VIDEO INITIALIZED: vendor=%s renderer=%s version=%s", vendor ? vendor : "unknown",
 			 renderer ? renderer : "unknown", version ? version : "unknown");
 }
 
@@ -148,7 +148,7 @@ void video_upload_texture_atlas(const char* path)
 
 	if (!loaded_surface)
 	{
-		log_error("Failed to load texture atlas: %s (%s)", path, SDL_GetError());
+		LOG_ERROR("Failed to load texture atlas: %s (%s)", path, SDL_GetError());
 		return;
 	}
 
@@ -156,7 +156,7 @@ void video_upload_texture_atlas(const char* path)
 
 	if (!texture_atlas_surface)
 	{
-		log_error("Failed to convert texture atlas: %s", SDL_GetError());
+		LOG_ERROR("Failed to convert texture atlas: %s", SDL_GetError());
 		SDL_DestroySurface(loaded_surface);
 		return;
 	}
@@ -243,7 +243,7 @@ GLuint video_compile_shader(const char* path, const GLenum type)
 
 	if (!source)
 	{
-		log_error("Failed to read shader: %s", path);
+		LOG_ERROR("Failed to read shader: %s", path);
 		return 0;
 	}
 
@@ -266,7 +266,7 @@ GLuint video_compile_shader(const char* path, const GLenum type)
 		{
 			glGetShaderInfoLog(shader, log_length, NULL, log);
 			log[log_length] = '\0';
-			log_error("Shader compilation failed (%s): %s", path, log);
+			LOG_ERROR("Shader compilation failed (%s): %s", path, log);
 			free(log);
 		}
 
@@ -317,7 +317,7 @@ GLuint video_load_shader_program(const char* vertex_path, const char* fragment_p
 		{
 			glGetProgramInfoLog(program, log_length, NULL, log);
 			log[log_length] = '\0';
-			log_error("Shader linking failed: %s", log);
+			LOG_ERROR("Shader linking failed: %s", log);
 			free(log);
 		}
 
@@ -334,7 +334,7 @@ void video_draw_item(const DrawableItem2D item)
 	{
 		if (!drawable_limit_warned)
 		{
-			log_warning("Drawable limit exceeded (%u)", MAX_DRAWABLE_ITEM_COUNT);
+			LOG_WARNING("Drawable limit exceeded: (%u)", MAX_DRAWABLE_ITEM_COUNT);
 			drawable_limit_warned = 1;
 		}
 

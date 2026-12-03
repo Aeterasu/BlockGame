@@ -66,3 +66,9 @@ void random_reset(void)
 	gameplay_random_reset();
 	visual_random_reset();
 }
+
+void rng_set_seed(uint8_t seed)
+{
+	rndindex = seed;
+	prndindex = seed;
+}
