@@ -13,16 +13,16 @@ void log_error(const char* file, const int line, const char* format, ...);
 
 #ifndef LOG_IMPLEMENTATION
 #if LOG_LEVEL >= 2
-#define log_info(...) log_info(__VA_ARGS__)
-#define log_warning(...) log_warning(__FILE__, __LINE__, __VA_ARGS__)
+#define LOG_INFO(...) log_info(__VA_ARGS__)
+#define LOG_WARNING(...) log_warning(__FILE__, __LINE__, __VA_ARGS__)
 #else
-#define log_info(...) ((void)0)
-#define log_warning(...) ((void)0)
+#define LOG_INFO(...) ((void)0)
+#define LOG_WARNING(...) ((void)0)
 #endif
 
 #if LOG_LEVEL >= 1
-#define log_error(...) log_error(__FILE__, __LINE__, __VA_ARGS__)
+#define LOG_ERROR(...) log_error(__FILE__, __LINE__, __VA_ARGS__)
 #else
-#define log_error(...) ((void)0)
+#define LOG_ERROR(...) ((void)0)
 #endif
 #endif
