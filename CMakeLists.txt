@@ -68,6 +68,13 @@ add_executable(game ${GAME_SOURCES})
 target_include_directories(game PRIVATE src)
 target_compile_definitions(game PRIVATE GAME_NAME="${GAME_NAME}")
 target_compile_options(game PRIVATE -Wall -Wextra -Wpedantic)
+
+if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(game PRIVATE
+        "-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/="
+    )
+endif()
+
 target_link_libraries(game PRIVATE glad SDL3::SDL3 SDL3_image::SDL3_image)
 
 if(EMSCRIPTEN)
