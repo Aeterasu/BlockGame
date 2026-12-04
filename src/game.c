@@ -1,5 +1,6 @@
 #include "game.h"
 #include "color.h"
+#include "input.h"
 #include "log.h"
 #include "rng.h"
 
@@ -77,6 +78,11 @@ void game_init(GameState* const game_state)
 
 void game_fixed_tick(GameState* const game_state, const double delta)
 {
+	if (input_is_down("ACTION_PLAYER_LEFT"))
+	{
+		LOG_INFO("waow, inputs are doing something...");
+	}
+
 	move_timer -= delta;
 
 	if (move_timer < 0.0f)
@@ -90,7 +96,7 @@ bool game_is_there_tile_at_pos(GameState* const game_state, Vec2i const pos)
 {
 	if (pos.x < 0 || pos.x >= BOARD_SIZE_X || pos.y < 0 || pos.y >= BOARD_SIZE_Y)
 	{
-		LOG_WARNING("Game: attempted to access and out-of-bounds position. X: %i, Y: %i", pos.x, pos.y);
+		LOG_WARNING("Game: attempted to access an out-of-bounds position. X: %i, Y: %i", pos.x, pos.y);
 		return false;
 	}
 	else
@@ -119,8 +125,6 @@ void game_execute_step(GameState* const game_state)
 			Vec2i place_pos =
 				(Vec2i){game_state->drop_pos.x + drop_offsets[i].x, game_state->drop_pos.y + drop_offsets[i].y};
 			game_state->board[place_pos.x][place_pos.y] = game_state->currently_dropping_blob[i];
-
-			log_info("x: %i, y: %i", place_pos.x, place_pos.y);
 		}
 
 		game_generate_new_drop_blob(game_state);

@@ -181,6 +181,19 @@ void video_upload_texture_atlas(const char* path)
 	SDL_DestroySurface(texture_atlas_surface);
 }
 
+void video_update_event(const SDL_Event* event)
+{
+	if (!event)
+	{
+		return;
+	}
+
+	if (event->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
+	{
+		video_resize_viewport();
+	}
+}
+
 void video_deinit(void)
 {
 	SDL_GL_DestroyContext(gl_context);

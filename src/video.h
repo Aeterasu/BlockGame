@@ -23,6 +23,8 @@ typedef struct
 void video_init(void);
 void video_deinit(void);
 
+void video_update_event(const SDL_Event* event);
+
 void video_resize_viewport(void);
 
 void video_clear_frame(void);

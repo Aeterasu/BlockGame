@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL_main.h>
 
+#include "input.h"
 #include "log.h"
 #include "rng.h"
 #include "video.h"
@@ -48,10 +49,12 @@ static void teardown(void)
 {
 	LOG_INFO("ENGINE TEARDOWN...");
 	video_deinit();
+	input_teardown();
 }
 
 static void gameplay_tick(double delta)
 {
+	input_tick();
 	game_fixed_tick(&game_state, delta);
 }
 
@@ -62,6 +65,25 @@ static void visual_tick(double delta)
 	game_visual_tick(&game_state, delta);
 
 	video_render_frame();
+}
+
+static bool main_update_event(const SDL_Event* event)
+{
+	if (!event)
+	{
+		return true;
+	}
+
+	if (event->type == SDL_EVENT_QUIT)
+	{
+#ifdef __EMSCRIPTEN__
+		emscripten_cancel_main_loop();
+#endif
+		return false;
+	}
+	// else, handle other types of events in the future...
+
+	return true;
 }
 
 static void main_iterate(void)
@@ -79,18 +101,9 @@ static void main_iterate(void)
 	SDL_Event event;
 	while (SDL_PollEvent(&event))
 	{
-		switch (event.type)
-		{
-			case SDL_EVENT_QUIT:
-				is_running = false;
-#ifdef __EMSCRIPTEN__
-				emscripten_cancel_main_loop();
-#endif
-				break;
-			case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-				video_resize_viewport();
-				break;
-		}
+		is_running = is_running && main_update_event(&event);
+		input_update_event(&event);
+		video_update_event(&event);
 	}
 
 	if (frame_time > VISUAL_DT_DISCARD_THRESHOLD)
@@ -116,6 +129,8 @@ int main(int argc, char* argv[])
 
 	video_init();
 	video_upload_texture_atlas("asset/texture/texture_1.png");
+
+	input_init("asset/input");
 
 	rng_set_seed((uint8_t)SDL_GetTicks());
 
