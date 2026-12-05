@@ -16,10 +16,12 @@ static const uint8_t tile_color_list_size = 3u;
 static float board_offset_x = 0.0f;
 static float board_offset_y = 0.0f;
 
-static float move_timer = 1.0f;
+static const float move_interval = 0.2f;
 
 static Vec2i drop_offsets[] = {(Vec2i){0, 0}, (Vec2i){1, 0}, (Vec2i){0, 1}, (Vec2i){1, 1}};
-static const Vec2i drop_spawn_pos = {0, -2};
+static const Vec2i drop_spawn_pos = {4, -2};
+
+static bool game_blob_fits_at(GameState* const game_state, Vec2i const pos);
 
 static void set_drawable_item_tile_config(DrawableItem2D* item)
 {
@@ -78,19 +80,23 @@ void game_init(GameState* const game_state)
 	}
 
 	game_state->drop_pos = drop_spawn_pos;
+	game_state->move_timer = 1.0f;
 }
 
 static void game_move_drop_pos(GameState* const game_state, Vec2i new_pos)
 {
-	game_state->drop_pos = new_pos;
-
-	if (game_state->drop_pos.x < 0)
+	if (new_pos.x < 0)
 	{
-		game_state->drop_pos.x = 0;
+		new_pos.x = 0;
 	}
-	else if (game_state->drop_pos.x > BOARD_SIZE_X - 2)
+	else if (new_pos.x > BOARD_SIZE_X - 2)
 	{
-		game_state->drop_pos.x = BOARD_SIZE_X - 2;
+		new_pos.x = BOARD_SIZE_X - 2;
+	}
+
+	if (game_blob_fits_at(game_state, new_pos))
+	{
+		game_state->drop_pos = new_pos;
 	}
 }
 
@@ -110,12 +116,27 @@ void game_fixed_tick(GameState* const game_state, const double delta)
 		game_move_drop_pos(game_state, (Vec2i){game_state->drop_pos.x + 1, game_state->drop_pos.y});
 	}
 
-	move_timer -= delta;
+	if (input_is_just_pressed(ACTION_PLAYER_UP) || input_is_just_pressed(ACTION_PLAYER_HARD_DROP))
+	{
+		Vec2i next_pos = vec2i_add(game_state->drop_pos, (Vec2i){0, 1});
 
-	if (move_timer < 0.0f)
+		while (game_blob_fits_at(game_state, next_pos))
+		{
+			game_state->drop_pos = next_pos;
+			next_pos = vec2i_add(next_pos, (Vec2i){0, 1});
+		}
+
+		game_execute_step(game_state);
+		game_state->move_timer = move_interval;
+		return; // surely after a hard drop the current tick should stop whatever business they have?
+	}
+
+	game_state->move_timer -= delta;
+
+	if (game_state->move_timer < 0.0f)
 	{
 		game_execute_step(game_state);
-		move_timer = 0.2f;
+		game_state->move_timer = move_interval;
 	}
 }
 

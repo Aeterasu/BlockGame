@@ -44,6 +44,8 @@ typedef struct
 	bool is_game_over;
 	Scoring scoring;
 
+	float move_timer;
+
 	GameGraphics graphics;
 } GameState;
 
