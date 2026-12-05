@@ -4,6 +4,8 @@
 #include "log.h"
 #include "rng.h"
 
+#include "blockgame_inputs.h"
+
 #include <stdio.h>
 
 #define TILE_SIZE 10.0f
@@ -17,6 +19,7 @@ static float board_offset_y = 0.0f;
 static float move_timer = 1.0f;
 
 static Vec2i drop_offsets[] = {(Vec2i){0, 0}, (Vec2i){1, 0}, (Vec2i){0, 1}, (Vec2i){1, 1}};
+static const Vec2i drop_spawn_pos = {0, -2};
 
 static void set_drawable_item_tile_config(DrawableItem2D* item)
 {
@@ -66,6 +69,7 @@ void game_init(GameState* const game_state)
 	}
 
 	game_generate_new_drop_blob(game_state);
+	game_state->is_game_over = false;
 
 	for (size_t i = 0; i < 4; i++)
 	{
@@ -73,14 +77,37 @@ void game_init(GameState* const game_state)
 		set_drawable_item_tile_config(item);
 	}
 
-	game_state->drop_pos = (Vec2i){0, -2};
+	game_state->drop_pos = drop_spawn_pos;
+}
+
+static void game_move_drop_pos(GameState* const game_state, Vec2i new_pos)
+{
+	game_state->drop_pos = new_pos;
+
+	if (game_state->drop_pos.x < 0)
+	{
+		game_state->drop_pos.x = 0;
+	}
+	else if (game_state->drop_pos.x > BOARD_SIZE_X - 2)
+	{
+		game_state->drop_pos.x = BOARD_SIZE_X - 2;
+	}
 }
 
 void game_fixed_tick(GameState* const game_state, const double delta)
 {
-	if (input_is_down("ACTION_PLAYER_LEFT"))
+	if (game_state->is_game_over)
 	{
-		LOG_INFO("waow, inputs are doing something...");
+		return;
+	}
+
+	if (input_is_just_pressed(ACTION_PLAYER_LEFT))
+	{
+		game_move_drop_pos(game_state, (Vec2i){game_state->drop_pos.x - 1, game_state->drop_pos.y});
+	}
+	else if (input_is_just_pressed(ACTION_PLAYER_RIGHT))
+	{
+		game_move_drop_pos(game_state, (Vec2i){game_state->drop_pos.x + 1, game_state->drop_pos.y});
 	}
 
 	move_timer -= delta;
@@ -105,31 +132,97 @@ bool game_is_there_tile_at_pos(GameState* const game_state, Vec2i const pos)
 	}
 }
 
-void game_execute_step(GameState* const game_state)
+static bool game_blob_fits_at(GameState* const game_state, Vec2i const pos)
 {
-	Vec2i new_pos = vec2i_add(game_state->drop_pos, (Vec2i){0, 1});
-	bool hit = false;
-
-	if (new_pos.y >= (int32_t)BOARD_SIZE_Y - 2)
+	for (size_t i = 0; i < 4; i++)
 	{
-		new_pos.y = BOARD_SIZE_Y - 2;
-		hit = true;
-	}
+		Vec2i p = vec2i_add(pos, drop_offsets[i]);
 
-	game_state->drop_pos = new_pos;
-
-	if (hit)
-	{
-		for (size_t i = 0; i < 4; i++)
+		if (p.x < 0 || p.x >= BOARD_SIZE_X)
 		{
-			Vec2i place_pos =
-				(Vec2i){game_state->drop_pos.x + drop_offsets[i].x, game_state->drop_pos.y + drop_offsets[i].y};
-			game_state->board[place_pos.x][place_pos.y] = game_state->currently_dropping_blob[i];
+			return false;
 		}
 
-		game_generate_new_drop_blob(game_state);
-		game_state->drop_pos = (Vec2i){0, -2};
+		if (p.y >= BOARD_SIZE_Y)
+		{
+			return false;
+		}
+
+		if (p.y >= 0 && game_state->board[p.x][p.y].variant != TILE_EMPTY)
+		{
+			return false;
+		}
 	}
+
+	return true;
+}
+
+static void game_lock_current_blob(GameState* const game_state)
+{
+	for (size_t i = 0; i < 4; i++)
+	{
+		Vec2i p = vec2i_add(game_state->drop_pos, drop_offsets[i]);
+
+		if (p.x >= 0 && p.x < BOARD_SIZE_X && p.y >= 0 && p.y < BOARD_SIZE_Y)
+		{
+			game_state->board[p.x][p.y] = game_state->currently_dropping_blob[i];
+		}
+	}
+}
+
+static void game_apply_gravity(GameState* const game_state)
+{
+	for (int32_t x = 0; x < BOARD_SIZE_X; x++)
+	{
+		int32_t write_y = BOARD_SIZE_Y - 1;
+
+		for (int32_t y = BOARD_SIZE_Y - 1; y >= 0; y--)
+		{
+			if (game_state->board[x][y].variant == TILE_EMPTY)
+			{
+				continue;
+			}
+
+			if (y != write_y)
+			{
+				game_state->board[x][write_y] = game_state->board[x][y];
+				game_state->board[x][y].variant = TILE_EMPTY;
+			}
+
+			write_y--;
+		}
+	}
+}
+
+void game_execute_step(GameState* const game_state)
+{
+	if (game_state->is_game_over)
+	{
+		return;
+	}
+
+	Vec2i new_pos = vec2i_add(game_state->drop_pos, (Vec2i){0, 1});
+
+	if (game_blob_fits_at(game_state, new_pos))
+	{
+		game_state->drop_pos = new_pos;
+		return;
+	}
+
+	game_lock_current_blob(game_state);
+	game_apply_gravity(game_state);
+
+	Vec2i first_step_pos = vec2i_add(drop_spawn_pos, (Vec2i){0, 1});
+
+	if (!game_blob_fits_at(game_state, first_step_pos))
+	{
+		game_state->is_game_over = true;
+		LOG_INFO("GAME: rekt");
+		return;
+	}
+
+	game_generate_new_drop_blob(game_state);
+	game_state->drop_pos = drop_spawn_pos;
 }
 
 void game_visual_tick(GameState* const game_state, const double delta)
@@ -148,14 +241,17 @@ void game_visual_tick(GameState* const game_state, const double delta)
 		}
 	}
 
-	for (size_t i = 0; i < 4; i++)
+	if (!game_state->is_game_over)
 	{
-		DrawableItem2D* item = &game_state->graphics.currently_dropping_blob[i];
-		item->tint = pico_color(game_state->currently_dropping_blob[i].color);
-		item->transform.position =
-			(Vec2f){board_offset_x + game_state->drop_pos.x * TILE_SIZE + (float)drop_offsets[i].x * TILE_SIZE,
-					board_offset_y + game_state->drop_pos.y * TILE_SIZE + (float)drop_offsets[i].y * TILE_SIZE};
-		video_draw_item(*item);
+		for (size_t i = 0; i < 4; i++)
+		{
+			DrawableItem2D* item = &game_state->graphics.currently_dropping_blob[i];
+			item->tint = pico_color(game_state->currently_dropping_blob[i].color);
+			item->transform.position =
+				(Vec2f){board_offset_x + game_state->drop_pos.x * TILE_SIZE + (float)drop_offsets[i].x * TILE_SIZE,
+						board_offset_y + game_state->drop_pos.y * TILE_SIZE + (float)drop_offsets[i].y * TILE_SIZE};
+			video_draw_item(*item);
+		}
 	}
 }
 

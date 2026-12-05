@@ -1,12 +1,13 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "pico.h"
 #include "video.h"
 
-#define BOARD_SIZE_X 10u
-#define BOARD_SIZE_Y 20u
+#define BOARD_SIZE_X 10
+#define BOARD_SIZE_Y 20
 
 typedef enum
 {
@@ -40,6 +41,7 @@ typedef struct
 	Tile board[BOARD_SIZE_X][BOARD_SIZE_Y];
 	Tile currently_dropping_blob[4];
 	Vec2i drop_pos;
+	bool is_game_over;
 	Scoring scoring;
 
 	GameGraphics graphics;
