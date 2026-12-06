@@ -194,19 +194,19 @@ static bool game_blob_fits_at(GameState* const game_state, Vec2i const pos)
 {
 	for (size_t i = 0; i < 4; i++)
 	{
-		Vec2i p = vec2i_add(pos, drop_offsets[i]);
+		Vec2i blob_tile_pos = vec2i_add(pos, drop_offsets[i]);
 
-		if (p.x < 0 || p.x >= BOARD_SIZE_X)
+		if (blob_tile_pos.x < 0 || blob_tile_pos.x >= BOARD_SIZE_X)
 		{
 			return false;
 		}
 
-		if (p.y >= BOARD_SIZE_Y)
+		if (blob_tile_pos.y >= BOARD_SIZE_Y)
 		{
 			return false;
 		}
 
-		if (p.y >= 0 && game_state->board[p.x][p.y].variant != TILE_EMPTY)
+		if (blob_tile_pos.y >= 0 && game_state->board[blob_tile_pos.x][blob_tile_pos.y].variant != TILE_EMPTY)
 		{
 			return false;
 		}
@@ -219,11 +219,12 @@ static void game_lock_current_blob(GameState* const game_state)
 {
 	for (size_t i = 0; i < 4; i++)
 	{
-		Vec2i p = vec2i_add(game_state->drop_pos, drop_offsets[i]);
+		Vec2i blob_tile_pos = vec2i_add(game_state->drop_pos, drop_offsets[i]);
 
-		if (p.x >= 0 && p.x < BOARD_SIZE_X && p.y >= 0 && p.y < BOARD_SIZE_Y)
+		if (blob_tile_pos.x >= 0 && blob_tile_pos.x < BOARD_SIZE_X && blob_tile_pos.y >= 0 &&
+			blob_tile_pos.y < BOARD_SIZE_Y)
 		{
-			game_state->board[p.x][p.y] = game_state->currently_dropping_blob[i];
+			game_state->board[blob_tile_pos.x][blob_tile_pos.y] = game_state->currently_dropping_blob[i];
 		}
 	}
 }
@@ -252,6 +253,95 @@ static void game_apply_gravity(GameState* const game_state)
 	}
 }
 
+static bool game_clear_spanning_groups(GameState* const game_state)
+{
+	bool visited[BOARD_SIZE_X][BOARD_SIZE_Y] = {false};
+	Vec2i stack[BOARD_SIZE_X * BOARD_SIZE_Y];
+	Vec2i component[BOARD_SIZE_X * BOARD_SIZE_Y];
+	bool cleared = false;
+
+	for (int32_t x = 0; x < BOARD_SIZE_X; x++)
+	{
+		for (int32_t y = 0; y < BOARD_SIZE_Y; y++)
+		{
+			if (visited[x][y] || game_state->board[x][y].variant != TILE_COLOR)
+			{
+				continue;
+			}
+
+			PicoColor color = game_state->board[x][y].color;
+			int32_t stack_size = 0;
+			int32_t component_size = 0;
+			int32_t min_x = x;
+			int32_t max_x = x;
+
+			stack[stack_size++] = (Vec2i){x, y};
+			visited[x][y] = true;
+
+			while (stack_size > 0)
+			{
+				Vec2i current_pos = stack[--stack_size];
+				component[component_size++] = current_pos;
+
+				if (current_pos.x < min_x)
+				{
+					min_x = current_pos.x;
+				}
+
+				if (current_pos.x > max_x)
+				{
+					max_x = current_pos.x;
+				}
+
+				Vec2i neighbors[4] = {
+					(Vec2i){current_pos.x - 1, current_pos.y},
+					(Vec2i){current_pos.x + 1, current_pos.y},
+					(Vec2i){current_pos.x, current_pos.y - 1},
+					(Vec2i){current_pos.x, current_pos.y + 1},
+				};
+
+				for (size_t neighbor_index = 0; neighbor_index < 4; neighbor_index++)
+				{
+					Vec2i neighbor_pos = neighbors[neighbor_index];
+
+					if (neighbor_pos.x < 0 || neighbor_pos.x >= BOARD_SIZE_X || neighbor_pos.y < 0 ||
+						neighbor_pos.y >= BOARD_SIZE_Y)
+					{
+						continue;
+					}
+
+					if (visited[neighbor_pos.x][neighbor_pos.y])
+					{
+						continue;
+					}
+
+					Tile* neighbor_tile = &game_state->board[neighbor_pos.x][neighbor_pos.y];
+
+					if (neighbor_tile->variant != TILE_COLOR || neighbor_tile->color != color)
+					{
+						continue;
+					}
+
+					visited[neighbor_pos.x][neighbor_pos.y] = true;
+					stack[stack_size++] = neighbor_pos;
+				}
+			}
+
+			if (min_x == 0 && max_x == BOARD_SIZE_X - 1)
+			{
+				for (int32_t component_index = 0; component_index < component_size; component_index++)
+				{
+					game_state->board[component[component_index].x][component[component_index].y].variant = TILE_EMPTY;
+				}
+
+				cleared = true;
+			}
+		}
+	}
+
+	return cleared;
+}
+
 void game_execute_step(GameState* const game_state)
 {
 	if (game_state->is_game_over)
@@ -268,7 +358,14 @@ void game_execute_step(GameState* const game_state)
 	}
 
 	game_lock_current_blob(game_state);
-	game_apply_gravity(game_state);
+
+	bool cleared;
+
+	do
+	{
+		cleared = game_clear_spanning_groups(game_state);
+		game_apply_gravity(game_state);
+	} while (cleared);
 
 	Vec2i first_step_pos = vec2i_add(drop_spawn_pos, (Vec2i){0, 1});
 
