@@ -10,6 +10,9 @@
 
 #define TILE_SIZE 10.0f
 
+#define ROTATE_CCW 0
+#define ROTATE_CW 1
+
 static const PicoColor tile_color_list[] = {PICO_RED, PICO_BLUE, PICO_GREEN};
 static const uint8_t tile_color_list_size = 3u;
 
@@ -100,11 +103,45 @@ static void game_move_drop_pos(GameState* const game_state, Vec2i new_pos)
 	}
 }
 
+static void game_rotate_current_blob(GameState* const game_state, const bool clockwise)
+{
+	Tile rotated[4];
+
+	if (clockwise)
+	{
+		rotated[0] = game_state->currently_dropping_blob[2];
+		rotated[1] = game_state->currently_dropping_blob[0];
+		rotated[2] = game_state->currently_dropping_blob[3];
+		rotated[3] = game_state->currently_dropping_blob[1];
+	}
+	else
+	{
+		rotated[0] = game_state->currently_dropping_blob[1];
+		rotated[1] = game_state->currently_dropping_blob[3];
+		rotated[2] = game_state->currently_dropping_blob[0];
+		rotated[3] = game_state->currently_dropping_blob[2];
+	}
+
+	for (size_t i = 0; i < 4; i++)
+	{
+		game_state->currently_dropping_blob[i] = rotated[i];
+	}
+}
+
 void game_fixed_tick(GameState* const game_state, const double delta)
 {
 	if (game_state->is_game_over)
 	{
 		return;
+	}
+
+	if (input_is_just_pressed(ACTION_PLAYER_ROTATE_CW))
+	{
+		game_rotate_current_blob(game_state, ROTATE_CW);
+	}
+	else if (input_is_just_pressed(ACTION_PLAYER_ROTATE_CCW))
+	{
+		game_rotate_current_blob(game_state, ROTATE_CCW);
 	}
 
 	if (input_is_just_pressed(ACTION_PLAYER_LEFT))
