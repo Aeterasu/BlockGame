@@ -19,7 +19,8 @@ static const uint8_t tile_color_list_size = 3u;
 static float board_offset_x = 0.0f;
 static float board_offset_y = 0.0f;
 
-static const float move_interval = 0.2f;
+static const float move_interval = 0.35f;
+static const float quickmove_interval = 0.06f;
 
 static Vec2i drop_offsets[] = {(Vec2i){0, 0}, (Vec2i){1, 0}, (Vec2i){0, 1}, (Vec2i){1, 1}};
 static const Vec2i drop_spawn_pos = {4, -2};
@@ -173,7 +174,7 @@ void game_fixed_tick(GameState* const game_state, const double delta)
 	if (game_state->move_timer < 0.0f)
 	{
 		game_execute_step(game_state);
-		game_state->move_timer = move_interval;
+		game_state->move_timer = input_is_down(ACTION_PLAYER_DOWN) ? quickmove_interval : move_interval;
 	}
 }
 
