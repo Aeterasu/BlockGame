@@ -56,6 +56,17 @@ void game_generate_new_drop_blob(GameState* const game_state)
 	}
 }
 
+void game_clear_board(GameState* const game_state)
+{
+	for (size_t x = 0; x < BOARD_SIZE_X; x++)
+	{
+		for (size_t y = 0; y < BOARD_SIZE_Y; y++)
+		{
+			game_state->board[x][y].variant = TILE_EMPTY;
+		}
+	}
+}
+
 void game_init(GameState* const game_state)
 {
 	GameGraphics* graphics = &game_state->graphics;
@@ -85,6 +96,17 @@ void game_init(GameState* const game_state)
 
 	game_state->drop_pos = drop_spawn_pos;
 	game_state->move_timer = 1.0f;
+}
+
+void game_reset(GameState* const game_state)
+{
+	game_generate_new_drop_blob(game_state);
+	game_state->is_game_over = false;
+
+	game_state->drop_pos = drop_spawn_pos;
+	game_state->move_timer = 1.0f;
+
+	game_clear_board(game_state);
 }
 
 static void game_move_drop_pos(GameState* const game_state, Vec2i new_pos)
@@ -131,6 +153,11 @@ static void game_rotate_current_blob(GameState* const game_state, const bool clo
 
 void game_fixed_tick(GameState* const game_state, const double delta)
 {
+	if (input_is_just_pressed(ACTION_PLAYER_RESTART))
+	{
+		game_reset(game_state);
+	}
+
 	if (game_state->is_game_over)
 	{
 		return;
