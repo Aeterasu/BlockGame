@@ -1,5 +1,6 @@
 #include <math.h>
 
+#include "lerp.h"
 #include "vector.h"
 
 Vec2f vec2f_make(const float x, const float y)
@@ -56,7 +57,7 @@ Vec2f vec2f_normalize(Vec2f v)
 
 Vec2f vec2f_lerp(Vec2f a, Vec2f b, float t)
 {
-	return (Vec2f){a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+	return (Vec2f){lerp_float(a.x, b.x, t), lerp_float(a.y, b.y, t)};
 }
 
 Rect2f rect2f_make(const float width, const float height, const float x, const float y)
