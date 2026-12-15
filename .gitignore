@@ -5,6 +5,7 @@ material/
 
 # Krita
 *~
+*.kra
 *.kra~
 *.autosave
 
