@@ -48,6 +48,8 @@ typedef struct
 	Scoring scoring;
 
 	float move_timer;
+	float horizontal_move_timer;
+	int8_t horizontal_move_dir;
 
 	GameGraphics graphics;
 } GameState;

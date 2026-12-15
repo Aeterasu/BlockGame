@@ -20,7 +20,8 @@ static float board_offset_x = 0.0f;
 static float board_offset_y = 0.0f;
 
 static const float move_interval = 0.35f;
-static const float quickmove_interval = 0.06f;
+static const float quickmove_interval = 0.05f;
+static const float horizontal_quickmove_hold_threshold = 0.45f;
 
 static Vec2i drop_offsets[] = {(Vec2i){0, 0}, (Vec2i){1, 0}, (Vec2i){0, 1}, (Vec2i){1, 1}};
 static const Vec2i drop_spawn_pos = {4, -2};
@@ -91,9 +92,11 @@ void game_init(GameState* const game_state)
 
 	game_state->drop_pos = drop_spawn_pos;
 	game_state->move_timer = 1.0f;
+	game_state->horizontal_move_timer = 0.0f;
+	game_state->horizontal_move_dir = 0;
 
-	graphics->board = video_make_drawable_item_2d(vec2f_make(480.0f * 0.5f, 270.0f * 0.5f),
-												  vec2f_make(124.0f, 232.0f), rect2f_make(124.0f, 232.0f, 0.0f, 0.0f));
+	graphics->board = video_make_drawable_item_2d(vec2f_make(480.0f * 0.5f, 270.0f * 0.5f), vec2f_make(124.0f, 232.0f),
+												  rect2f_make(124.0f, 232.0f, 0.0f, 0.0f));
 }
 
 void game_reset(GameState* const game_state)
@@ -103,6 +106,8 @@ void game_reset(GameState* const game_state)
 
 	game_state->drop_pos = drop_spawn_pos;
 	game_state->move_timer = 1.0f;
+	game_state->horizontal_move_timer = 0.0f;
+	game_state->horizontal_move_dir = 0;
 
 	game_clear_board(game_state);
 }
@@ -170,13 +175,44 @@ void game_fixed_tick(GameState* const game_state, const double delta)
 		game_rotate_current_blob(game_state, ROTATE_CCW);
 	}
 
-	if (input_is_just_pressed(ACTION_PLAYER_LEFT))
+	int8_t horizontal_dir = 0;
+
+	if (input_is_down(ACTION_PLAYER_LEFT))
 	{
-		game_move_drop_pos(game_state, (Vec2i){game_state->drop_pos.x - 1, game_state->drop_pos.y});
+		horizontal_dir = -1;
 	}
-	else if (input_is_just_pressed(ACTION_PLAYER_RIGHT))
+	else if (input_is_down(ACTION_PLAYER_RIGHT))
 	{
-		game_move_drop_pos(game_state, (Vec2i){game_state->drop_pos.x + 1, game_state->drop_pos.y});
+		horizontal_dir = 1;
+	}
+
+	bool should_move_horizontally = false;
+
+	if (horizontal_dir == 0)
+	{
+		game_state->horizontal_move_dir = 0;
+		game_state->horizontal_move_timer = 0.0f;
+	}
+	else if (horizontal_dir != game_state->horizontal_move_dir)
+	{
+		game_state->horizontal_move_dir = horizontal_dir;
+		game_state->horizontal_move_timer = horizontal_quickmove_hold_threshold;
+		should_move_horizontally = true;
+	}
+	else
+	{
+		game_state->horizontal_move_timer -= (float)delta;
+
+		if (game_state->horizontal_move_timer < 0.0f)
+		{
+			game_state->horizontal_move_timer = quickmove_interval;
+			should_move_horizontally = true;
+		}
+	}
+
+	if (should_move_horizontally)
+	{
+		game_move_drop_pos(game_state, (Vec2i){game_state->drop_pos.x + horizontal_dir, game_state->drop_pos.y});
 	}
 
 	if (input_is_just_pressed(ACTION_PLAYER_UP) || input_is_just_pressed(ACTION_PLAYER_HARD_DROP))
