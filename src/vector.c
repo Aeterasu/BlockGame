@@ -2,6 +2,11 @@
 
 #include "vector.h"
 
+Vec2f vec2f_make(const float x, const float y)
+{
+	return (Vec2f){x, y};
+}
+
 Vec2f vec2f_add(Vec2f a, Vec2f b)
 {
 	return (Vec2f){a.x + b.x, a.y + b.y};
@@ -52,6 +57,11 @@ Vec2f vec2f_normalize(Vec2f v)
 Vec2f vec2f_lerp(Vec2f a, Vec2f b, float t)
 {
 	return (Vec2f){a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+}
+
+Rect2f rect2f_make(const float width, const float height, const float x, const float y)
+{
+	return (Rect2f){(Vec2f){width, height}, (Vec2f){x, y}};
 }
 
 Vec2i vec2i_add(Vec2i a, Vec2i b)
@@ -163,7 +173,7 @@ Mat3f mat3f_get_from_transform_2d(const Transform2D transform)
 {
 	Mat3f t = mat3f_translate(transform.position.x, transform.position.y);
 	Mat3f r = mat3f_rotate(transform.rotation);
-	Mat3f s = mat3f_scale(transform.scale.x, transform.scale.y);
+	Mat3f s = mat3f_scale(transform.size.x, transform.size.y);
 
 	return mat3f_multiply(t, mat3f_multiply(r, s));
 }

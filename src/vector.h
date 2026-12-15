@@ -7,6 +7,7 @@ typedef struct
 	float x, y;
 } Vec2f;
 
+Vec2f vec2f_make(float x, float y);
 Vec2f vec2f_add(Vec2f a, Vec2f b);
 Vec2f vec2f_sub(Vec2f a, Vec2f b);
 Vec2f vec2f_mul(Vec2f a, Vec2f b);
@@ -33,10 +34,12 @@ typedef struct
 	Vec2f position;
 } Rect2f;
 
+Rect2f rect2f_make(float width, float height, float x, float y);
+
 typedef struct
 {
+	Vec2f size;
 	Vec2f position;
-	Vec2f scale;
 	float rotation;
 } Transform2D;
 

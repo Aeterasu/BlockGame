@@ -34,6 +34,9 @@ typedef struct
 {
 	DrawableItem2D tiles[BOARD_SIZE_X][BOARD_SIZE_Y];
 	DrawableItem2D currently_dropping_blob[4];
+
+	DrawableItem2D board;
+
 } GameGraphics;
 
 typedef struct

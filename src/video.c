@@ -32,6 +32,8 @@ static GLuint vbo = 0;
 static GLuint ebo = 0;
 
 static GLuint texture_atlas_sampler_id = 0;
+static GLfloat atlas_width = 0.0f;
+static GLfloat atlas_height = 0.0f;
 
 static GLuint shader_program = 0;
 static GLint texture_atlas_uniform = 0;
@@ -163,6 +165,9 @@ void video_upload_texture_atlas(const char* path)
 
 	SDL_DestroySurface(loaded_surface);
 
+	atlas_width = (GLfloat)texture_atlas_surface->w;
+	atlas_height = (GLfloat)texture_atlas_surface->h;
+
 	glGenTextures(1, &texture_atlas_sampler_id);
 	glBindTexture(GL_TEXTURE_2D, texture_atlas_sampler_id);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -231,7 +236,7 @@ void video_render_frame(void)
 	glBindTexture(GL_TEXTURE_2D, texture_atlas_sampler_id);
 	glUniform1i(texture_atlas_uniform, 0);
 	glUniformMatrix3fv(projection_uniform, 1, GL_FALSE, projection.m);
-	glUniform2f(atlas_size_uniform, 36.0f, 36.0f);
+	glUniform2f(atlas_size_uniform, atlas_width, atlas_height);
 
 	for (uint16_t i = 0; i < active_drawables; i++)
 	{
@@ -339,6 +344,21 @@ GLuint video_load_shader_program(const char* vertex_path, const char* fragment_p
 	}
 
 	return program;
+}
+
+DrawableItem2D video_make_drawable_item_2d_tinted(const Vec2f position, const Vec2f scale, const Rect2f atlas_rect,
+												  const Color tint)
+{
+	return (DrawableItem2D){
+		.transform = {.size = scale, .position = position, .rotation = 0.0f},
+		.texture_atlas_rect = atlas_rect,
+		.tint = tint,
+	};
+}
+
+DrawableItem2D video_make_drawable_item_2d(const Vec2f position, const Vec2f scale, const Rect2f atlas_rect)
+{
+	return video_make_drawable_item_2d_tinted(position, scale, atlas_rect, COLOR_WHITE);
 }
 
 void video_draw_item(const DrawableItem2D item)

@@ -8,7 +8,7 @@
 
 #include <stdio.h>
 
-#define TILE_SIZE 10.0f
+#define TILE_SIZE 12.0f
 
 #define ROTATE_CCW 0
 #define ROTATE_CW 1
@@ -27,14 +27,10 @@ static const Vec2i drop_spawn_pos = {4, -2};
 
 static bool game_blob_fits_at(GameState* const game_state, Vec2i const pos);
 
-static void set_drawable_item_tile_config(DrawableItem2D* item)
+static DrawableItem2D make_tile_drawable(const Vec2f position, const Color tint)
 {
-	item->transform = (Transform2D){
-		.position = (Vec2f){0.0f, 0.0f},
-		.scale = (Vec2f){TILE_SIZE, TILE_SIZE},
-		.rotation = 0.0f,
-	};
-	item->texture_atlas_rect = (Rect2f){(Vec2f){18.0f, 18.0f}, (Vec2f){0.0f, 0.0f}};
+	return video_make_drawable_item_2d_tinted(position, vec2f_make(TILE_SIZE, TILE_SIZE),
+											  rect2f_make(12.0f, 12.0f, 125.0f, 0.0f), tint);
 }
 
 void game_generate_new_drop_blob(GameState* const game_state)
@@ -73,14 +69,14 @@ void game_init(GameState* const game_state)
 
 	board_offset_x = (DEFAULT_WINDOW_WIDTH - (BOARD_SIZE_X * TILE_SIZE)) * 0.5f;
 	board_offset_y = (DEFAULT_WINDOW_HEIGHT - (BOARD_SIZE_Y * TILE_SIZE)) * 0.5f;
+	board_offset_x += 6.0f;
 
 	for (uint32_t x = 0; x < BOARD_SIZE_X; x++)
 	{
 		for (uint32_t y = 0; y < BOARD_SIZE_Y; y++)
 		{
-			DrawableItem2D* item = &graphics->tiles[x][y];
-			set_drawable_item_tile_config(item);
-			item->transform.position = (Vec2f){board_offset_x + x * TILE_SIZE, board_offset_y + y * TILE_SIZE};
+			graphics->tiles[x][y] = make_tile_drawable(
+				vec2f_make(board_offset_x + x * TILE_SIZE, board_offset_y + y * TILE_SIZE), COLOR_WHITE);
 			game_state->board[x][y].variant = TILE_EMPTY;
 		}
 	}
@@ -90,12 +86,14 @@ void game_init(GameState* const game_state)
 
 	for (size_t i = 0; i < 4; i++)
 	{
-		DrawableItem2D* item = &graphics->currently_dropping_blob[i];
-		set_drawable_item_tile_config(item);
+		graphics->currently_dropping_blob[i] = make_tile_drawable(vec2f_make(0.0f, 0.0f), COLOR_WHITE);
 	}
 
 	game_state->drop_pos = drop_spawn_pos;
 	game_state->move_timer = 1.0f;
+
+	graphics->board = video_make_drawable_item_2d(vec2f_make(480.0f * 0.5f, 270.0f * 0.5f),
+												  vec2f_make(124.0f, 232.0f), rect2f_make(124.0f, 232.0f, 0.0f, 0.0f));
 }
 
 void game_reset(GameState* const game_state)
@@ -410,6 +408,8 @@ void game_execute_step(GameState* const game_state)
 
 void game_visual_tick(GameState* const game_state, const double delta)
 {
+	video_draw_item(game_state->graphics.board);
+
 	for (uint32_t x = 0; x < BOARD_SIZE_X; x++)
 	{
 		for (uint32_t y = 0; y < BOARD_SIZE_Y; y++)
