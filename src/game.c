@@ -255,8 +255,10 @@ static void game_lock_current_blob(GameState* const game_state)
 	}
 }
 
-static void game_apply_gravity(GameState* const game_state)
+static bool game_apply_gravity(GameState* const game_state)
 {
+	bool moved = false;
+
 	for (int32_t x = 0; x < BOARD_SIZE_X; x++)
 	{
 		int32_t write_y = BOARD_SIZE_Y - 1;
@@ -272,11 +274,14 @@ static void game_apply_gravity(GameState* const game_state)
 			{
 				game_state->board[x][write_y] = game_state->board[x][y];
 				game_state->board[x][y].variant = TILE_EMPTY;
+				moved = true;
 			}
 
 			write_y--;
 		}
 	}
+
+	return moved;
 }
 
 static bool game_clear_spanning_groups(GameState* const game_state)
@@ -385,13 +390,16 @@ void game_execute_step(GameState* const game_state)
 
 	game_lock_current_blob(game_state);
 
-	bool cleared;
-
-	do
+	for (;;)
 	{
-		cleared = game_clear_spanning_groups(game_state);
-		game_apply_gravity(game_state);
-	} while (cleared);
+		bool cleared = game_clear_spanning_groups(game_state);
+		bool moved = game_apply_gravity(game_state);
+
+		if (!cleared && !moved)
+		{
+			break;
+		}
+	}
 
 	Vec2i first_step_pos = vec2i_add(drop_spawn_pos, (Vec2i){0, 1});
 
