@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL_main.h>
 
+#include "engine_time.h"
 #include "input.h"
 #include "log.h"
 #include "rng.h"
@@ -36,14 +37,12 @@ static bool is_running = true;
 static double accumulator = 0.0;
 static double previous_time = 0.0;
 
+int64_t fixed_tick_count = 0;
+int64_t visual_tick_count = 0;
+
 MainStateVariant main_state = GAME;
 
 GameState game_state;
-
-double get_engine_time_seconds(void)
-{
-	return (double)SDL_GetTicksNS() / 1e9;
-}
 
 static void teardown(void)
 {
@@ -54,12 +53,14 @@ static void teardown(void)
 
 static void gameplay_tick(double delta)
 {
+	fixed_tick_count++;
 	input_tick();
 	game_fixed_tick(&game_state, delta);
 }
 
 static void visual_tick(double delta)
 {
+	visual_tick_count++;
 	video_clear_frame();
 
 	game_visual_tick(&game_state, delta);
