@@ -13,9 +13,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 
 if(NOT EMSCRIPTEN)
-	set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-	set(SDL_SHARED       OFF CACHE BOOL "" FORCE)
-	set(SDL_STATIC       ON  CACHE BOOL "" FORCE)
+	set(BUILD_SHARED_LIBS ON  CACHE BOOL "" FORCE)
+	set(SDL_SHARED       ON  CACHE BOOL "" FORCE)
+	set(SDL_STATIC       OFF CACHE BOOL "" FORCE)
 	set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 
 	# SDL3
@@ -29,9 +29,6 @@ if(NOT EMSCRIPTEN)
 
 	FetchContent_MakeAvailable(SDL3)
 else()
-	# Emscripten has an SDL3 port but no SDL3_image port, so SDL3_image is
-	# built from source below. Provide the targets its CMake looks for,
-	# backed by the SDL3 port.
 	add_library(SDL3::Headers INTERFACE IMPORTED)
 	add_library(SDL3::SDL3 INTERFACE IMPORTED)
 	target_compile_options(SDL3::SDL3 INTERFACE --use-port=sdl3)
@@ -76,6 +73,9 @@ if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
 endif()
 
 target_link_libraries(game PRIVATE glad SDL3::SDL3 SDL3_image::SDL3_image)
+if(UNIX AND NOT APPLE)
+	target_link_libraries(game PRIVATE m)
+endif()
 
 if(EMSCRIPTEN)
 	target_compile_options(game PRIVATE --use-port=sdl3)
