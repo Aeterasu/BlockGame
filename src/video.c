@@ -46,10 +46,6 @@ static GLint texture_offset_uniform = -1;
 static GLint sprite_size_uniform = -1;
 static GLint tint_uniform = -1;
 
-static DrawableItem2D drawables[MAX_DRAWABLE_ITEM_COUNT];
-static uint16_t active_drawables = 0;
-static int drawable_limit_warned = 0;
-
 static Color clear_color = COLOR_BLACK_INIT;
 
 void video_init(void)
@@ -103,8 +99,6 @@ void video_init(void)
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-	// test quad
-
 	shader_program = video_load_shader_program("asset/shader/2d.vert", "asset/shader/default.frag");
 	glUseProgram(shader_program);
 
@@ -136,12 +130,31 @@ void video_init(void)
 	glEnableVertexAttribArray(0);
 	glEnableVertexAttribArray(1);
 
+	// logging
+
 	const char* vendor = (const char*)glGetString(GL_VENDOR);
 	const char* renderer = (const char*)glGetString(GL_RENDERER);
 	const char* version = (const char*)glGetString(GL_VERSION);
 
 	LOG_INFO("VIDEO INITIALIZED: vendor=%s renderer=%s version=%s", vendor ? vendor : "unknown",
 			 renderer ? renderer : "unknown", version ? version : "unknown");
+}
+
+// TEMPORARY SOLUTION - ideally this wil lhave to live, hm...
+// projection setup will be tied to each separate layer when we eventually add layers?
+// texture will most likely be seated in the drawing command with some sort of check
+void video_configure(void)
+{
+	Mat3f projection = mat3f_orthographic(0.0, (float)DEFAULT_WINDOW_WIDTH, (float)DEFAULT_WINDOW_HEIGHT, 0.0f);
+
+	glUseProgram(shader_program);
+	glBindVertexArray(vao);
+
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, texture_atlas_sampler_id);
+	glUniform1i(texture_atlas_uniform, 0);
+	glUniformMatrix3fv(projection_uniform, 1, GL_FALSE, projection.m);
+	glUniform2f(atlas_size_uniform, atlas_width, atlas_height);
 }
 
 void video_upload_texture_atlas(const char* path)
@@ -220,38 +233,10 @@ void video_clear_frame(void)
 {
 	glClearColor(clear_color.r, clear_color.g, clear_color.b, 1.0f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-	active_drawables = 0;
 }
 
 void video_render_frame(void)
 {
-	Mat3f projection = mat3f_orthographic(0.0, (float)DEFAULT_WINDOW_WIDTH, (float)DEFAULT_WINDOW_HEIGHT, 0.0f);
-
-	glUseProgram(shader_program);
-	glBindVertexArray(vao);
-
-	glActiveTexture(GL_TEXTURE0);
-	// TODO: dont rebind shit every frame
-	glBindTexture(GL_TEXTURE_2D, texture_atlas_sampler_id);
-	glUniform1i(texture_atlas_uniform, 0);
-	glUniformMatrix3fv(projection_uniform, 1, GL_FALSE, projection.m);
-	glUniform2f(atlas_size_uniform, atlas_width, atlas_height);
-
-	for (uint16_t i = 0; i < active_drawables; i++)
-	{
-		glUniformMatrix3fv(model_uniform, 1, GL_FALSE, mat3f_get_from_transform_2d(drawables[i].transform).m);
-
-		Vec2f offset = drawables[i].texture_atlas_rect.position;
-		Vec2f size = drawables[i].texture_atlas_rect.size;
-		Color tint = drawables[i].tint;
-
-		glUniform2f(texture_offset_uniform, offset.x, offset.y);
-		glUniform2f(sprite_size_uniform, size.x, size.y);
-		glUniform4f(tint_uniform, tint.r, tint.g, tint.b, tint.a);
-		glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, NULL);
-	}
-
 	SDL_GL_SwapWindow(window);
 }
 
@@ -361,22 +346,18 @@ DrawableItem2D video_make_drawable_item_2d(const Vec2f position, const Vec2f sca
 	return video_make_drawable_item_2d_tinted(position, scale, atlas_rect, COLOR_WHITE);
 }
 
-void video_draw_item(const DrawableItem2D item)
+void video_draw_item(const DrawableItem2D* item)
 {
-	if (active_drawables >= MAX_DRAWABLE_ITEM_COUNT)
-	{
-		if (!drawable_limit_warned)
-		{
-			LOG_WARNING("Drawable limit exceeded: (%u)", MAX_DRAWABLE_ITEM_COUNT);
-			drawable_limit_warned = 1;
-		}
+	glUniformMatrix3fv(model_uniform, 1, GL_FALSE, mat3f_get_from_transform_2d(item->transform).m);
 
-		return;
-	}
+	Vec2f offset = item->texture_atlas_rect.position;
+	Vec2f size = item->texture_atlas_rect.size;
+	Color tint = item->tint;
 
-	drawables[active_drawables] = item;
-
-	active_drawables++;
+	glUniform2f(texture_offset_uniform, offset.x, offset.y);
+	glUniform2f(sprite_size_uniform, size.x, size.y);
+	glUniform4f(tint_uniform, tint.r, tint.g, tint.b, tint.a);
+	glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, NULL);
 }
 
 void video_set_clear_color(Color color)

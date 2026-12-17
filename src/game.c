@@ -26,12 +26,40 @@ static const float horizontal_quickmove_hold_threshold = 0.45f;
 static Vec2i drop_offsets[] = {(Vec2i){0, 0}, (Vec2i){1, 0}, (Vec2i){0, 1}, (Vec2i){1, 1}};
 static const Vec2i drop_spawn_pos = {4, -2};
 
-static bool game_blob_fits_at(GameState* const game_state, Vec2i const pos);
-
-static DrawableItem2D make_tile_drawable(const Vec2f position, const Color tint)
+static bool game_blob_fits_at(GameState* const game_state, Vec2i const pos)
 {
-	return video_make_drawable_item_2d_tinted(position, vec2f_make(TILE_SIZE, TILE_SIZE),
-											  rect2f_make(12.0f, 12.0f, 125.0f, 0.0f), tint);
+	for (size_t i = 0; i < 4; i++)
+	{
+		Vec2i blob_tile_pos = vec2i_add(pos, drop_offsets[i]);
+
+		if (blob_tile_pos.x < 0 || blob_tile_pos.x >= BOARD_SIZE_X)
+		{
+			return false;
+		}
+
+		if (blob_tile_pos.y >= BOARD_SIZE_Y)
+		{
+			return false;
+		}
+
+		if (blob_tile_pos.y >= 0 && game_state->board[blob_tile_pos.x][blob_tile_pos.y].variant != TILE_EMPTY)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+static DrawableItem2D make_drawable_tile(const Vec2f position, const Color tint)
+{
+	// clang-format off
+	return video_make_drawable_item_2d_tinted(
+		position,
+		vec2f_make(TILE_SIZE, TILE_SIZE),
+		rect2f_make(12.0f, 12.0f, 125.0f, 0.0f),
+		tint);
+	// clang-format on
 }
 
 void game_generate_new_drop_blob(GameState* const game_state)
@@ -76,7 +104,7 @@ void game_init(GameState* const game_state)
 	{
 		for (uint32_t y = 0; y < BOARD_SIZE_Y; y++)
 		{
-			graphics->tiles[x][y] = make_tile_drawable(
+			graphics->tiles[x][y] = make_drawable_tile(
 				vec2f_make(board_offset_x + x * TILE_SIZE, board_offset_y + y * TILE_SIZE), COLOR_WHITE);
 			game_state->board[x][y].variant = TILE_EMPTY;
 		}
@@ -87,7 +115,7 @@ void game_init(GameState* const game_state)
 
 	for (size_t i = 0; i < 4; i++)
 	{
-		graphics->currently_dropping_blob[i] = make_tile_drawable(vec2f_make(0.0f, 0.0f), COLOR_WHITE);
+		graphics->currently_dropping_blob[i] = make_drawable_tile(vec2f_make(0.0f, 0.0f), COLOR_WHITE);
 	}
 
 	game_state->drop_pos = drop_spawn_pos;
@@ -250,31 +278,6 @@ bool game_is_there_tile_at_pos(GameState* const game_state, Vec2i const pos)
 	{
 		return game_state->board[pos.x][pos.y].variant != TILE_EMPTY;
 	}
-}
-
-static bool game_blob_fits_at(GameState* const game_state, Vec2i const pos)
-{
-	for (size_t i = 0; i < 4; i++)
-	{
-		Vec2i blob_tile_pos = vec2i_add(pos, drop_offsets[i]);
-
-		if (blob_tile_pos.x < 0 || blob_tile_pos.x >= BOARD_SIZE_X)
-		{
-			return false;
-		}
-
-		if (blob_tile_pos.y >= BOARD_SIZE_Y)
-		{
-			return false;
-		}
-
-		if (blob_tile_pos.y >= 0 && game_state->board[blob_tile_pos.x][blob_tile_pos.y].variant != TILE_EMPTY)
-		{
-			return false;
-		}
-	}
-
-	return true;
 }
 
 static void game_lock_current_blob(GameState* const game_state)
@@ -452,7 +455,7 @@ void game_execute_step(GameState* const game_state)
 
 void game_visual_tick(GameState* const game_state, const double delta)
 {
-	video_draw_item(game_state->graphics.board);
+	video_draw_item(&game_state->graphics.board);
 
 	for (uint32_t x = 0; x < BOARD_SIZE_X; x++)
 	{
@@ -463,7 +466,7 @@ void game_visual_tick(GameState* const game_state, const double delta)
 			{
 				DrawableItem2D* item = &game_state->graphics.tiles[x][y];
 				item->tint = pico_color(game_state->board[x][y].color);
-				video_draw_item(*item);
+				video_draw_item(item);
 			}
 		}
 	}
@@ -477,20 +480,7 @@ void game_visual_tick(GameState* const game_state, const double delta)
 			item->transform.position =
 				(Vec2f){board_offset_x + game_state->drop_pos.x * TILE_SIZE + (float)drop_offsets[i].x * TILE_SIZE,
 						board_offset_y + game_state->drop_pos.y * TILE_SIZE + (float)drop_offsets[i].y * TILE_SIZE};
-			video_draw_item(*item);
-		}
-	}
-}
-
-void game_fill_random_board(GameState* game_state)
-{
-	for (uint32_t x = 0; x < BOARD_SIZE_X; x++)
-	{
-		for (uint32_t y = 0; y < BOARD_SIZE_Y; y++)
-		{
-			int r = gameplay_random_uint8() * tile_color_list_size / 256;
-			game_state->board[x][y].variant = TILE_COLOR;
-			game_state->board[x][y].color = tile_color_list[r];
+			video_draw_item(item);
 		}
 	}
 }
