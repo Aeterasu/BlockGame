@@ -35,9 +35,12 @@ GLuint video_load_shader_program(const char* vertex_path, const char* fragment_p
 
 void video_upload_texture_atlas(const char* path);
 
-DrawableItem2D video_make_drawable_item_2d(Vec2f position, Vec2f scale, Rect2f atlas_rect);
-DrawableItem2D video_make_drawable_item_2d_tinted(Vec2f position, Vec2f scale, Rect2f atlas_rect, Color tint);
+DrawableItem2D video_make_drawable_item_2d(Vec2f position, Vec2f scale);
 
+// this will probably have some sort of atlas handle argument later
+void video_draw_sprite(const DrawableItem2D* item);
+
+void video_set_shader(GLuint shader_handle);
 void video_draw_item(const DrawableItem2D* item);
 
 void video_set_clear_color(Color color);

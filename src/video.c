@@ -1,5 +1,6 @@
 #include "video.h"
 #include "color.h"
+#include "engine_time.h"
 #include "file.h"
 #include "log.h"
 #include "vector.h"
@@ -35,11 +36,15 @@ static GLuint texture_atlas_sampler_id = 0;
 static GLfloat atlas_width = 0.0f;
 static GLfloat atlas_height = 0.0f;
 
-static GLuint shader_program = 0;
+static GLuint sprite_shader_program = 0;
+static GLuint current_shader_program = 0;
+
 static GLint texture_atlas_uniform = 0;
 
 static GLint projection_uniform = -1;
 static GLint model_uniform = -1;
+
+static GLint time_uniform = -1;
 
 static GLint atlas_size_uniform = -1;
 static GLint texture_offset_uniform = -1;
@@ -99,18 +104,7 @@ void video_init(void)
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-	shader_program = video_load_shader_program("asset/shader/2d.vert", "asset/shader/default.frag");
-	glUseProgram(shader_program);
-
-	texture_atlas_uniform = glGetUniformLocation(shader_program, "u_texture");
-
-	projection_uniform = glGetUniformLocation(shader_program, "u_projection");
-	model_uniform = glGetUniformLocation(shader_program, "u_model");
-
-	atlas_size_uniform = glGetUniformLocation(shader_program, "u_atlas_size");
-	texture_offset_uniform = glGetUniformLocation(shader_program, "u_texture_offset");
-	sprite_size_uniform = glGetUniformLocation(shader_program, "u_sprite_size");
-	tint_uniform = glGetUniformLocation(shader_program, "u_tint");
+	sprite_shader_program = video_load_shader_program("asset/shader/2d.vert", "asset/shader/default.frag");
 
 	glGenVertexArrays(1, &vao);
 	glGenBuffers(1, &vbo);
@@ -145,16 +139,10 @@ void video_init(void)
 // texture will most likely be seated in the drawing command with some sort of check
 void video_configure(void)
 {
-	Mat3f projection = mat3f_orthographic(0.0, (float)DEFAULT_WINDOW_WIDTH, (float)DEFAULT_WINDOW_HEIGHT, 0.0f);
-
-	glUseProgram(shader_program);
 	glBindVertexArray(vao);
 
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, texture_atlas_sampler_id);
-	glUniform1i(texture_atlas_uniform, 0);
-	glUniformMatrix3fv(projection_uniform, 1, GL_FALSE, projection.m);
-	glUniform2f(atlas_size_uniform, atlas_width, atlas_height);
 }
 
 void video_upload_texture_atlas(const char* path)
@@ -331,19 +319,58 @@ GLuint video_load_shader_program(const char* vertex_path, const char* fragment_p
 	return program;
 }
 
-DrawableItem2D video_make_drawable_item_2d_tinted(const Vec2f position, const Vec2f scale, const Rect2f atlas_rect,
-												  const Color tint)
+DrawableItem2D video_make_drawable_item_2d(const Vec2f position, const Vec2f scale)
 {
 	return (DrawableItem2D){
-		.transform = {.size = scale, .position = position, .rotation = 0.0f},
-		.texture_atlas_rect = atlas_rect,
-		.tint = tint,
+		.transform.position = position,
+		.transform.size = scale,
+		.transform.rotation = 0.0f,
+		.tint = COLOR_WHITE,
 	};
 }
 
-DrawableItem2D video_make_drawable_item_2d(const Vec2f position, const Vec2f scale, const Rect2f atlas_rect)
+void video_set_shader(GLuint shader_handle)
 {
-	return video_make_drawable_item_2d_tinted(position, scale, atlas_rect, COLOR_WHITE);
+	if (current_shader_program != shader_handle)
+	{
+		glUseProgram(shader_handle);
+		current_shader_program = shader_handle;
+	}
+
+	texture_atlas_uniform = glGetUniformLocation(shader_handle, "u_texture");
+
+	projection_uniform = glGetUniformLocation(shader_handle, "u_projection");
+	model_uniform = glGetUniformLocation(shader_handle, "u_model");
+
+	time_uniform = glGetUniformLocation(shader_handle, "u_time");
+
+	atlas_size_uniform = glGetUniformLocation(shader_handle, "u_atlas_size");
+	texture_offset_uniform = glGetUniformLocation(shader_handle, "u_texture_offset");
+	sprite_size_uniform = glGetUniformLocation(shader_handle, "u_sprite_size");
+	tint_uniform = glGetUniformLocation(shader_handle, "u_tint");
+
+	Mat3f projection = mat3f_orthographic(0.0, (float)DEFAULT_WINDOW_WIDTH, (float)DEFAULT_WINDOW_HEIGHT, 0.0f);
+
+	if (texture_atlas_uniform != -1)
+	{
+		glUniform1i(texture_atlas_uniform, 0);
+	}
+
+	if (projection_uniform != -1)
+	{
+		glUniformMatrix3fv(projection_uniform, 1, GL_FALSE, projection.m);
+	}
+
+	if (atlas_size_uniform != -1)
+	{
+		glUniform2f(atlas_size_uniform, atlas_width, atlas_height);
+	}
+}
+
+void video_draw_sprite(const DrawableItem2D* item)
+{
+	video_set_shader(sprite_shader_program);
+	video_draw_item(item);
 }
 
 void video_draw_item(const DrawableItem2D* item)
@@ -354,9 +381,26 @@ void video_draw_item(const DrawableItem2D* item)
 	Vec2f size = item->texture_atlas_rect.size;
 	Color tint = item->tint;
 
-	glUniform2f(texture_offset_uniform, offset.x, offset.y);
-	glUniform2f(sprite_size_uniform, size.x, size.y);
-	glUniform4f(tint_uniform, tint.r, tint.g, tint.b, tint.a);
+	if (time_uniform != -1)
+	{
+		glUniform1f(time_uniform, get_engine_time_seconds());
+	}
+
+	if (texture_offset_uniform != -1)
+	{
+		glUniform2f(texture_offset_uniform, offset.x, offset.y);
+	}
+
+	if (sprite_size_uniform != -1)
+	{
+		glUniform2f(sprite_size_uniform, size.x, size.y);
+	}
+
+	if (tint_uniform != -1)
+	{
+		glUniform4f(tint_uniform, tint.r, tint.g, tint.b, tint.a);
+	}
+
 	glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, NULL);
 }
 

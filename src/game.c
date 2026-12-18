@@ -26,6 +26,8 @@ static const float horizontal_quickmove_hold_threshold = 0.45f;
 static Vec2i drop_offsets[] = {(Vec2i){0, 0}, (Vec2i){1, 0}, (Vec2i){0, 1}, (Vec2i){1, 1}};
 static const Vec2i drop_spawn_pos = {4, -2};
 
+static uint32_t gradient_shader_handle = 0;
+
 static bool game_blob_fits_at(GameState* const game_state, Vec2i const pos)
 {
 	for (size_t i = 0; i < 4; i++)
@@ -49,17 +51,6 @@ static bool game_blob_fits_at(GameState* const game_state, Vec2i const pos)
 	}
 
 	return true;
-}
-
-static DrawableItem2D make_drawable_tile(const Vec2f position, const Color tint)
-{
-	// clang-format off
-	return video_make_drawable_item_2d_tinted(
-		position,
-		vec2f_make(TILE_SIZE, TILE_SIZE),
-		rect2f_make(12.0f, 12.0f, 125.0f, 0.0f),
-		tint);
-	// clang-format on
 }
 
 void game_generate_new_drop_blob(GameState* const game_state)
@@ -100,12 +91,13 @@ void game_init(GameState* const game_state)
 	board_offset_y = (DEFAULT_WINDOW_HEIGHT - (BOARD_SIZE_Y * TILE_SIZE)) * 0.5f;
 	board_offset_x += 6.0f;
 
+	graphics->tile = video_make_drawable_item_2d((Vec2f){0.0f, 0.0f}, vec2f_make(TILE_SIZE, TILE_SIZE));
+	graphics->tile.texture_atlas_rect = rect2f_make(12.0f, 12.0f, 125.0f, 0.0f);
+
 	for (uint32_t x = 0; x < BOARD_SIZE_X; x++)
 	{
 		for (uint32_t y = 0; y < BOARD_SIZE_Y; y++)
 		{
-			graphics->tiles[x][y] = make_drawable_tile(
-				vec2f_make(board_offset_x + x * TILE_SIZE, board_offset_y + y * TILE_SIZE), COLOR_WHITE);
 			game_state->board[x][y].variant = TILE_EMPTY;
 		}
 	}
@@ -113,18 +105,17 @@ void game_init(GameState* const game_state)
 	game_generate_new_drop_blob(game_state);
 	game_state->is_game_over = false;
 
-	for (size_t i = 0; i < 4; i++)
-	{
-		graphics->currently_dropping_blob[i] = make_drawable_tile(vec2f_make(0.0f, 0.0f), COLOR_WHITE);
-	}
-
 	game_state->drop_pos = drop_spawn_pos;
 	game_state->move_timer = 1.0f;
 	game_state->horizontal_move_timer = 0.0f;
 	game_state->horizontal_move_dir = 0;
 
-	graphics->board = video_make_drawable_item_2d(vec2f_make(480.0f * 0.5f, 270.0f * 0.5f), vec2f_make(124.0f, 232.0f),
-												  rect2f_make(124.0f, 232.0f, 0.0f, 0.0f));
+	graphics->board = video_make_drawable_item_2d(vec2f_make(480.0f * 0.5f, 270.0f * 0.5f), vec2f_make(124.0f, 232.0f));
+	graphics->board.texture_atlas_rect = rect2f_make(124.0f, 232.0f, 0.0f, 0.0f);
+
+	gradient_shader_handle = video_load_shader_program("asset/shader/2d.vert", "asset/shader/gradient.frag");
+	graphics->test_gradient =
+		video_make_drawable_item_2d(vec2f_make(480.0f * 0.5f, 270.0f * 0.5f), vec2f_make(480.0f, 270.0f));
 }
 
 void game_reset(GameState* const game_state)
@@ -455,7 +446,14 @@ void game_execute_step(GameState* const game_state)
 
 void game_visual_tick(GameState* const game_state, const double delta)
 {
-	video_draw_item(&game_state->graphics.board);
+	// test gradient
+
+	video_set_shader(gradient_shader_handle);
+	video_draw_item(&game_state->graphics.test_gradient);
+
+	// normal shit
+
+	video_draw_sprite(&game_state->graphics.board);
 
 	for (uint32_t x = 0; x < BOARD_SIZE_X; x++)
 	{
@@ -464,9 +462,11 @@ void game_visual_tick(GameState* const game_state, const double delta)
 			TileVariant tile = game_state->board[x][y].variant;
 			if (tile != TILE_EMPTY)
 			{
-				DrawableItem2D* item = &game_state->graphics.tiles[x][y];
+				DrawableItem2D* item = &game_state->graphics.tile;
+				item->transform.position =
+					(Vec2f){.x = board_offset_x + x * TILE_SIZE, .y = board_offset_y + y * TILE_SIZE};
 				item->tint = pico_color(game_state->board[x][y].color);
-				video_draw_item(item);
+				video_draw_sprite(item);
 			}
 		}
 	}
@@ -475,12 +475,12 @@ void game_visual_tick(GameState* const game_state, const double delta)
 	{
 		for (size_t i = 0; i < 4; i++)
 		{
-			DrawableItem2D* item = &game_state->graphics.currently_dropping_blob[i];
+			DrawableItem2D* item = &game_state->graphics.tile;
 			item->tint = pico_color(game_state->currently_dropping_blob[i].color);
 			item->transform.position =
 				(Vec2f){board_offset_x + game_state->drop_pos.x * TILE_SIZE + (float)drop_offsets[i].x * TILE_SIZE,
 						board_offset_y + game_state->drop_pos.y * TILE_SIZE + (float)drop_offsets[i].y * TILE_SIZE};
-			video_draw_item(item);
+			video_draw_sprite(item);
 		}
 	}
 }
